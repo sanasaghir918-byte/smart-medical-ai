@@ -9,7 +9,7 @@ import datetime
 # ==========================================
 # PAGE CONFIGURATION & CUSTOM HTML/CSS
 # ==========================================
-st.set_page_config(page_title="Smart Medical AI Dashboard", page_icon="🏥", layout="wide")
+st.set_page_config(page_title="Smart Clinical AI System", page_icon="🏥", layout="wide")
 
 st.markdown("""
 <style>
@@ -19,7 +19,7 @@ st.markdown("""
     }
     .main-header {
         background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
-        padding: 30px;
+        padding: 28px;
         border-radius: 16px;
         color: white;
         text-align: center;
@@ -28,13 +28,13 @@ st.markdown("""
     }
     .main-header h1 {
         margin: 0;
-        font-size: 32px;
+        font-size: 30px;
         font-weight: 700;
         color: #ffffff;
     }
     .main-header p {
         margin: 8px 0 0 0;
-        font-size: 16px;
+        font-size: 15px;
         color: #cfd8dc;
     }
     .metric-card {
@@ -61,10 +61,18 @@ st.markdown("""
         border-radius: 10px;
         margin-top: 15px;
     }
+    .warn-box {
+        background-color: #fff8e1;
+        border-left: 6px solid #ffa000;
+        color: #e65100;
+        padding: 20px;
+        border-radius: 10px;
+        margin-top: 15px;
+    }
     div.stButton > button {
         background: linear-gradient(90deg, #203a43 0%, #2c5364 100%);
         color: white;
-        font-size: 17px;
+        font-size: 16px;
         font-weight: bold;
         border-radius: 10px;
         padding: 12px;
@@ -77,26 +85,42 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+# Initialize Session State for Patient History Log
+if "history" not in st.session_state:
+    st.session_state.history = []
+
 # Custom HTML Header
 st.markdown("""
 <div class="main-header">
     <h1>Smart Clinical AI & Multi-Disease Diagnostic System</h1>
-    <p>Real-Time Risk Probability, Visual Analytics & Automated Medical Report Generator</p>
+    <p>Clinical Lab Analysis, Symptom Screening, BMI Calculator & Automated Medical Reports</p>
 </div>
 """, unsafe_allow_html=True)
 
 # ==========================================
-# SIDEBAR: PATIENT INFO & DISEASE MENU
+# SIDEBAR: PATIENT INFO, NAVIGATION & BMI TOOL
 # ==========================================
 st.sidebar.header("Patient & Navigation")
 patient_name = st.sidebar.text_input("Patient Full Name:", "Ayesha Khan")
 patient_gender = st.sidebar.selectbox("Gender:", ["Female", "Male"])
-st.sidebar.markdown("---")
 
 selected_disease = st.sidebar.selectbox(
     "Select Diagnostic Module:",
-    ["Diabetes Prediction", "Heart Disease Prediction", "Breast Cancer Prediction"]
+    [
+        "Diabetes Prediction (Lab Report)",
+        "Heart Disease Prediction (Lab Report)",
+        "Breast Cancer Prediction (Biopsy)",
+        "Symptom Checker (No Lab Report Needed)"
+    ]
 )
+
+# Built-in Quick BMI Calculator in Sidebar
+st.sidebar.markdown("---")
+st.sidebar.subheader("Quick BMI Calculator")
+weight_kg = st.sidebar.number_input("Weight (kg):", 20.0, 200.0, 60.0)
+height_cm = st.sidebar.number_input("Height (cm):", 100.0, 220.0, 162.0)
+calc_bmi = round(weight_kg / ((height_cm / 100) ** 2), 1)
+st.sidebar.info(f"Calculated BMI: **{calc_bmi}** (Normal: 18.5 - 24.9)")
 
 # ==========================================
 # AI MODEL TRAINING WITH ACCURACY SCORE
@@ -138,7 +162,6 @@ def load_cancer_model():
     acc = accuracy_score(y_test, model.predict(X_test)) * 100
     return model, round(acc, 1)
 
-# Helper function to generate downloadable text report
 def create_report(disease, inputs_dict, status, risk_pct, advice):
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     report = f"""==================================================
@@ -149,36 +172,36 @@ Patient Name  : {patient_name}
 Gender        : {patient_gender}
 Test Module   : {disease}
 --------------------------------------------------
-ENTERED MEDICAL PARAMETERS:
+ENTERED PARAMETERS:
 """
     for k, v in inputs_dict.items():
         report += f"- {k}: {v}\n"
     report += f"""--------------------------------------------------
 AI PREDICTION RESULT : {status}
-RISK PROBABILITY     : {risk_pct:.1f}%
+RISK SCORE           : {risk_pct:.1f}%
 RECOMMENDATION       : {advice}
 ==================================================
-Note: This is an AI-assisted screening report.
-Please consult a qualified doctor for medical advice.
+Disclaimer: AI-assisted screening tool. Always consult
+a licensed medical doctor for final diagnosis.
 """
     return report
 
 # ==========================================
 # 1. DIABETES MODULE
 # ==========================================
-if selected_disease == "Diabetes Prediction":
+if selected_disease == "Diabetes Prediction (Lab Report)":
     model, acc = load_diabetes_model()
     st.markdown(f"""
     <div class="metric-card">
         <h3>Diabetes Diagnostic Module &nbsp;|&nbsp; <span style="color:#2c5364;">AI Model Accuracy: {acc}%</span></h3>
-        <p>Enter clinical blood glucose and body metrics below for instant AI risk scoring.</p>
+        <p>Enter clinical blood glucose and body metrics below (use Sidebar BMI Calculator if needed).</p>
     </div>
     """, unsafe_allow_html=True)
 
     col1, col2 = st.columns(2)
     with col1:
         glucose = st.number_input("Glucose Level (mg/dL):", 0, 300, 105)
-        bmi = st.number_input("Body Mass Index (BMI):", 0.0, 70.0, 23.5)
+        bmi = st.number_input("Body Mass Index (BMI):", 0.0, 70.0, float(calc_bmi))
     with col2:
         bp = st.number_input("Blood Pressure (mm Hg):", 0, 200, 72)
         age = st.number_input("Age (Years):", 1, 120, 30)
@@ -191,15 +214,16 @@ if selected_disease == "Diabetes Prediction":
         st.progress(int(risk_pct))
         
         if risk_pct >= 50:
-            status = "HIGH RISK (Positive for Diabetes)"
+            status = "HIGH RISK (Positive)"
             advice = "High blood sugar risk detected. Consult an endocrinologist and monitor fasting glucose."
             st.markdown(f'<div class="danger-box"><h4>{status} — Risk Score: {risk_pct:.1f}%</h4><p>{advice}</p></div>', unsafe_allow_html=True)
         else:
-            status = "LOW RISK (Negative / Normal)"
+            status = "LOW RISK (Normal)"
             advice = "Parameters are within healthy limits. Maintain a balanced diet and regular exercise."
             st.markdown(f'<div class="safe-box"><h4>{status} — Risk Score: {risk_pct:.1f}%</h4><p>{advice}</p></div>', unsafe_allow_html=True)
 
-        # Visual Comparison Chart
+        st.session_state.history.append({"Time": datetime.datetime.now().strftime("%H:%M"), "Patient": patient_name, "Test": "Diabetes", "Result": status, "Risk %": f"{risk_pct:.1f}%"})
+
         st.subheader("Patient Metrics vs. Healthy Reference")
         chart_data = pd.DataFrame({
             "Patient Value": [glucose, bp, bmi],
@@ -207,14 +231,13 @@ if selected_disease == "Diabetes Prediction":
         }, index=["Glucose (mg/dL)", "Blood Pressure", "BMI"])
         st.bar_chart(chart_data)
 
-        # Download Report Button
         report_txt = create_report("Diabetes Prediction", {"Glucose": glucose, "BP": bp, "BMI": bmi, "Age": age}, status, risk_pct, advice)
         st.download_button("Download Official Medical Report (.txt)", report_txt, file_name=f"{patient_name}_Diabetes_Report.txt")
 
 # ==========================================
 # 2. HEART DISEASE MODULE
 # ==========================================
-elif selected_disease == "Heart Disease Prediction":
+elif selected_disease == "Heart Disease Prediction (Lab Report)":
     model, acc = load_heart_model()
     st.markdown(f"""
     <div class="metric-card">
@@ -235,20 +258,21 @@ elif selected_disease == "Heart Disease Prediction":
 
     if st.button("Analyze Heart Disease Risk"):
         proba = model.predict_proba([[age, cp, bp, chol, thalach, oldpeak]])[0]
-        # In UCI dataset, class 0 is Heart Disease
         risk_pct = proba[0] * 100
         
         st.subheader("Diagnostic Result & Probability")
         st.progress(int(risk_pct))
         
         if risk_pct >= 50:
-            status = "HIGH RISK (Signs of Heart Disease)"
+            status = "HIGH RISK (Heart Issue)"
             advice = "Cardiovascular risk indicators elevated. Please consult a cardiologist for an ECG/Echocardiogram."
             st.markdown(f'<div class="danger-box"><h4>{status} — Risk Score: {risk_pct:.1f}%</h4><p>{advice}</p></div>', unsafe_allow_html=True)
         else:
-            status = "LOW RISK (Normal Heart Health)"
+            status = "LOW RISK (Normal)"
             advice = "Cardiovascular parameters appear normal. Keep up regular cardio activity."
             st.markdown(f'<div class="safe-box"><h4>{status} — Risk Score: {risk_pct:.1f}%</h4><p>{advice}</p></div>', unsafe_allow_html=True)
+
+        st.session_state.history.append({"Time": datetime.datetime.now().strftime("%H:%M"), "Patient": patient_name, "Test": "Heart Disease", "Result": status, "Risk %": f"{risk_pct:.1f}%"})
 
         st.subheader("Patient Metrics vs. Healthy Reference")
         chart_data = pd.DataFrame({
@@ -263,7 +287,7 @@ elif selected_disease == "Heart Disease Prediction":
 # ==========================================
 # 3. BREAST CANCER MODULE
 # ==========================================
-elif selected_disease == "Breast Cancer Prediction":
+elif selected_disease == "Breast Cancer Prediction (Biopsy)":
     model, acc = load_cancer_model()
     st.markdown(f"""
     <div class="metric-card">
@@ -282,27 +306,11 @@ elif selected_disease == "Breast Cancer Prediction":
 
     if st.button("Analyze Biopsy Report"):
         proba = model.predict_proba([[radius, texture, perimeter, area]])[0]
-        # Class 0 is Malignant (Cancer)
         risk_pct = proba[0] * 100
         
         st.subheader("Diagnostic Result & Probability")
         st.progress(int(risk_pct))
         
         if risk_pct >= 50:
-            status = "HIGH RISK (Malignant Tumor Detected)"
+            status = "HIGH RISK (Malignant)"
             advice = "Biopsy cell measurements indicate malignancy. Immediate oncology specialist consultation required."
-            st.markdown(f'<div class="danger-box"><h4>{status} — Risk Score: {risk_pct:.1f}%</h4><p>{advice}</p></div>', unsafe_allow_html=True)
-        else:
-            status = "LOW RISK (Benign / Non-Cancerous)"
-            advice = "Cell measurements fall within benign parameters. Continue routine checkups."
-            st.markdown(f'<div class="safe-box"><h4>{status} — Risk Score: {risk_pct:.1f}%</h4><p>{advice}</p></div>', unsafe_allow_html=True)
-
-        st.subheader("Cell Measurements vs. Benign Reference")
-        chart_data = pd.DataFrame({
-            "Patient Value": [radius, texture, perimeter],
-            "Benign Reference": [12.0, 16.0, 78.0]
-        }, index=["Mean Radius", "Mean Texture", "Mean Perimeter"])
-        st.bar_chart(chart_data)
-
-        report_txt = create_report("Breast Cancer Prediction", {"Radius": radius, "Texture": texture, "Perimeter": perimeter, "Area": area}, status, risk_pct, advice)
-        st.download_button("Download Official Medical Report (.txt)", report_txt, file_name=f"{patient_name}_Oncology_Report.txt")
